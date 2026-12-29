@@ -290,7 +290,8 @@ input[type=date],input.keyin{
 input[type=date]:focus,input.keyin:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
 
 /* demos */
-.demo.vid{height:auto;aspect-ratio:16/9}
+.demo.vid{height:auto;aspect-ratio:16/9;margin-top:12px}
+.demo.vid img.thumb{object-fit:cover}
 .parts.two .demo.vid{height:auto}
 .parts.two .part.playing{grid-column:1/-1}
 .play{
@@ -576,6 +577,29 @@ body.sheet-on{overflow:hidden}
 .wrow.short .wpct{color:var(--warn)}.wrow.short .wbar i{background:var(--warn)}
 .wrow.over .wpct,.wrow.over .wflag{color:var(--rec)}.wrow.over .wbar i{background:var(--rec)}
 .wflag{font-size:11px;font-weight:600}
+
+/* Guided workout */
+.btn.big{width:100%;margin-top:14px;min-height:56px}
+.back{display:inline-block;min-height:44px;line-height:44px;font-weight:700;text-decoration:none}
+.feel{font-weight:700;margin:8px 0}
+.setup{margin:12px 0 0}
+.steps{padding-left:22px;margin:10px 0}
+.steps li{margin:8px 0}
+.note{background:var(--accent-soft);border-radius:14px;padding:10px 12px;font-size:15px}
+.setline{padding:12px 0;border-top:1px solid var(--line);color:var(--muted)}
+.setline.done{color:var(--text);font-weight:700}
+.setlog{margin-top:12px}
+.fld{display:block;margin:10px 0;font-weight:700}
+.fld input{display:block;width:100%;margin-top:6px;height:52px;border-radius:14px;border:0;background:var(--field);color:var(--text);font-size:20px;font-weight:700;padding:0 12px}
+.picks{display:grid;gap:8px;margin-top:10px}
+.pick{display:block;width:100%;text-align:left;min-height:56px;padding:12px 14px;border-radius:16px;border:0;background:var(--card2);color:var(--text);font:inherit;cursor:pointer}
+.pick span{display:block;margin-top:4px;color:var(--muted);font-size:14px;font-weight:500}
+.pick.on{background:var(--accent);color:var(--accent-ink)}
+.pick.on span{color:var(--accent-ink)}
+.sheetwrap{position:fixed;inset:0;background:rgba(40,20,40,.35);display:flex;align-items:flex-end;justify-content:center;z-index:20}
+.sheetwrap.hidden{display:none}
+.irow{padding:10px 0;border-top:1px solid var(--line)}
+.tabs a{font-size:13px}
 
 /* Margo: same design as Lockie, plum + pink/lilac */
 .btn:not(.ghost){background:linear-gradient(135deg,#c79ae6,#eaa9cb);color:#2a1430;border-color:transparent}
