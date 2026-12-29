@@ -1,7 +1,7 @@
 {
   "name": "Margo Program",
   "short_name": "Margo",
-  "description": "Margo: glute-priority training program with logging, plus her food plan.",
+  "description": "Margo: simple glute training, food and a short guide.",
   "lang": "en-AU",
   "start_url": "./index.html#/home",
   "scope": "./",

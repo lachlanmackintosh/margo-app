@@ -1,8 +1,10 @@
 /* Offline cache for Margo Program */
-const CACHE = 'margo-v11-eatoutfix';
+const CACHE = 'margo-v13-glute';
 const FILES = [
  "./",
  "./app.js",
+ "./logic.js",
+ "./program.js",
  "./data.js",
  "./food-log.js",
  "./eatout.js",
