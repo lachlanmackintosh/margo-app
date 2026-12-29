@@ -103,16 +103,111 @@
     return [name].concat(ALIAS[name] || []);
   }
 
-  function lastSetsFor(name, newLog, oldLog) {
+  /* Missing phase or day means normal training, so logs from the live app still count. */
+  function isEasyRow(e) { return !!(e && e.phase === 'easy'); }
+  function isOptionalRow(e) { return !!(e && e.day === 'D'); }
+
+  function rowFits(e, scope) {
+    if (!e || e.r == null || isEasyRow(e)) return false;
+    if (scope === 'optional') return isOptionalRow(e);
+    return !isOptionalRow(e);
+  }
+
+  function pickLast(name, log, scope, source) {
     const names = namesFor(name);
-    const pick = (log) => {
-      const rows = (log || []).filter(e => e && names.indexOf(e.m) !== -1 && e.r != null);
-      if (!rows.length) return null;
-      const lastDate = rows.reduce((d, e) => (e.d > d ? e.d : d), rows[0].d);
-      const sets = rows.filter(e => e.d === lastDate).sort((a, b) => (a.s || 0) - (b.s || 0));
-      return { date: lastDate, sets, source: log === newLog ? 'new' : 'old' };
-    };
-    return pick(newLog) || pick(oldLog);
+    const rows = (log || []).filter(e => names.indexOf(e.m) !== -1 && rowFits(e, scope));
+    if (!rows.length) return null;
+    let latest = rows[0];
+    for (let i = 1; i < rows.length; i++) {
+      const e = rows[i];
+      if (e.d > latest.d || (e.d === latest.d && (e.t || 0) >= (latest.t || 0))) latest = e;
+    }
+    const sets = rows.filter(e => {
+      if (e.d !== latest.d) return false;
+      if (latest.day && e.day && e.day !== latest.day) return false;
+      if ((latest.phase || 'build') !== (e.phase || 'build')) return false;
+      return true;
+    }).sort((a, b) => (a.s || 0) - (b.s || 0) || (a.t || 0) - (b.t || 0));
+    return { date: latest.d, sets, source };
+  }
+
+  function lastSetsFor(name, newLog, oldLog, scope) {
+    const use = scope === 'optional' ? 'optional' : 'core';
+    const hit = pickLast(name, newLog, use, 'new');
+    if (hit) return hit;
+    if (use === 'optional') {
+      const core = pickLast(name, newLog, 'core', 'new');
+      if (core) return core;
+    }
+    return pickLast(name, oldLog, 'core', 'old');
+  }
+
+  function prefillKg(advice, loggedSets) {
+    if (loggedSets && loggedSets.length) {
+      const prev = loggedSets[loggedSets.length - 1];
+      if (prev && prev.kg != null && prev.kg !== '') return prev.kg;
+    }
+    return advice && advice.kg != null ? advice.kg : null;
+  }
+
+  function adviceForField(advice, loggedSets, bw) {
+    const base = advice || { action: 'first', kg: null, text: '' };
+    if (!bw && loggedSets && loggedSets.length) {
+      const kg = prefillKg(base, loggedSets);
+      if (kg != null) {
+        return {
+          action: base.action,
+          kg,
+          text: 'Same weight as the set you just logged: ' + kg + ' kg. Change it if you need to.'
+        };
+      }
+    }
+    return { action: base.action, kg: base.kg == null ? null : base.kg, text: base.text };
+  }
+
+  function findLogIndex(log, set, name, setNo, day) {
+    const rows = log || [];
+    if (set && set.t != null) {
+      const byTime = rows.findIndex(e => e && e.t === set.t);
+      if (byTime !== -1) return byTime;
+    }
+    return rows.findIndex(e => e && e.m === name && Number(e.s) === Number(setNo)
+      && (!day || !e.day || e.day === day)
+      && e.kg === (set && set.kg) && Number(e.r) === Number(set && set.r));
+  }
+
+  function updateLoggedSet(log, setsBySlot, slotId, index, kg, r, name, day) {
+    const sets = ((setsBySlot && setsBySlot[slotId]) || []).slice();
+    const prev = sets[index];
+    if (!prev) return { log: (log || []).slice(), sets: setsBySlot || {} };
+    const nextLog = (log || []).slice();
+    const at = findLogIndex(nextLog, prev, name, index + 1, day);
+    sets[index] = { kg, r, t: prev.t };
+    if (at !== -1) nextLog[at] = Object.assign({}, nextLog[at], { kg, r });
+    const nextSets = Object.assign({}, setsBySlot);
+    nextSets[slotId] = sets;
+    return { log: nextLog, sets: nextSets };
+  }
+
+  function deleteLoggedSet(log, setsBySlot, slotId, index, name, day) {
+    const sets = ((setsBySlot && setsBySlot[slotId]) || []).slice();
+    const prev = sets[index];
+    if (!prev) return { log: (log || []).slice(), sets: setsBySlot || {} };
+    let nextLog = (log || []).slice();
+    const at = findLogIndex(nextLog, prev, name, index + 1, day);
+    if (at !== -1) nextLog.splice(at, 1);
+    sets.splice(index, 1);
+    sets.forEach((set, i) => {
+      const rowAt = findLogIndex(nextLog, set, name, i + 2, day);
+      if (rowAt !== -1) nextLog[rowAt] = Object.assign({}, nextLog[rowAt], { s: i + 1 });
+      else {
+        const loose = nextLog.findIndex(e => e && e.m === name && Number(e.s) === i + 2 && (!day || !e.day || e.day === day));
+        if (loose !== -1) nextLog[loose] = Object.assign({}, nextLog[loose], { s: i + 1 });
+      }
+    });
+    const nextSets = Object.assign({}, setsBySlot);
+    nextSets[slotId] = sets;
+    return { log: nextLog, sets: nextSets };
   }
 
   function progression(opts) {
@@ -176,14 +271,18 @@
         kg: lighter,
         text: bw
           ? 'Last time some reps were missed. Use an easier version or fewer reps, and keep the form clean.'
-          : 'Last time some reps were missed. Go a little lighter and own every rep.'
+          : (lighter != null
+            ? 'Last time some reps were missed. Use ' + lighter + ' kg and own every rep.'
+            : 'Last time some reps were missed. Go a little lighter and own every rep.')
       };
     }
     if (missed) {
       return {
         action: 'hold',
         kg: kg == null ? null : kg,
-        text: 'Stay at the same weight and hit every rep' + side + ' with clean form.'
+        text: kg != null
+          ? 'Stay at ' + kg + ' kg and hit every rep' + side + ' with clean form.'
+          : 'Stay at the same weight and hit every rep' + side + ' with clean form.'
       };
     }
     if (allTop) {
@@ -233,6 +332,7 @@
     emptyProg, normaliseProg, isCore, coreCount, nextCoreKey,
     startClock, oldLogsStartClock, blockState, daysBetween,
     lastLowerSession, restAdvice, setsFor, lastSetsFor, namesFor, progression,
+    prefillKg, adviceForField, updateLoggedSet, deleteLoggedSet,
     completeSession, resumeLabel, roundKg
   };
 

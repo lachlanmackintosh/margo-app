@@ -1,5 +1,5 @@
 /* Offline cache for Margo Program */
-const CACHE = 'margo-v12-glute';
+const CACHE = 'margo-v13-glute';
 const FILES = [
  "./",
  "./app.js",

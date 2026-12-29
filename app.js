@@ -82,7 +82,8 @@ function adviceFor(slot, active) {
   const block = L.blockState(prog);
   const since = active && active.since;
   const prior = since ? log.filter(e => !e.t || e.t < since) : log;
-  const last = L.lastSetsFor(name, prior, oldLog());
+  const scope = active && active.key === 'D' ? 'optional' : 'core';
+  const last = L.lastSetsFor(name, prior, oldLog(), scope);
   return L.progression({
     exercise: { min: slot.min, max: slot.max, step: ex.step, bw: ex.bw, each: ex.each, hold: ex.hold },
     phase: block.phase,
@@ -90,6 +91,8 @@ function adviceFor(slot, active) {
     today: todayStr()
   });
 }
+
+let editing = null;
 
 function renderToday() {
   const block = L.blockState(prog);
@@ -136,7 +139,8 @@ function startWorkout(key) {
   if (prog.active) { location.hash = '#/workout'; return; }
   const ses = sessionOf(key);
   if (!ses) return;
-  prog.active = { key, date: todayStr(), step: 0, swap: {}, sets: {}, warm: false, since: Date.now() };
+  prog.active = { key, date: todayStr(), step: 0, swap: {}, sets: {}, skipped: {}, warm: false, since: Date.now() };
+  editing = null;
   saveProg();
   location.hash = '#/workout';
 }
@@ -158,29 +162,45 @@ function renderWorkout() {
   if (active.step > ses.exercises.length) {
     $('#view').innerHTML = `<h1>Workout done</h1>
       <p class="subt">Nice work. Eat a proper meal with protein, then rest.</p>
-      <button type="button" class="btn big" data-act="finish">Save and finish</button>`;
+      <button type="button" class="btn big" data-act="finish">Save and finish</button>
+      <button type="button" class="linkbtn" data-act="prev-ex">Previous exercise</button>`;
     return;
   }
   const slot = ses.exercises[active.step - 1];
   const name = chosenName(slot, active);
   const ex = exOf(name);
   const sets = L.setsFor(slot, block.phase);
-  const doneSets = (active.sets[slot.id] || []).length;
-  const advice = adviceFor(slot, active);
+  const loggedSets = active.sets[slot.id] || [];
+  const doneSets = loggedSets.length;
+  const advice = L.adviceForField(adviceFor(slot, active), loggedSets, !!ex.bw);
   const nextSlot = ses.exercises[active.step];
   const nextName = nextSlot ? chosenName(nextSlot, active) : null;
   const vid = ex.video;
   const img = vid && vid.id ? `<img class="thumb" src="https://i.ytimg.com/vi/${esc(vid.id)}/hqdefault.jpg" alt="">` : '';
+  const target = ex.hold
+    ? 'Target: ' + ex.holdMin + '–' + ex.holdMax + ' seconds'
+    : 'Target: ' + slot.min + '–' + slot.max + ' reps' + (ex.each ? ' each side' : '');
   const setRows = [];
   for (let i = 1; i <= sets; i++) {
-    const logged = (active.sets[slot.id] || [])[i - 1];
+    const logged = loggedSets[i - 1];
     const current = i === doneSets + 1;
-    if (logged) {
-      setRows.push(`<div class="setline done">Set ${i}: ${logged.kg != null ? esc(logged.kg) + ' kg · ' : ''}${esc(logged.r)}${ex.hold ? ' sec' : ' reps'}</div>`);
-    } else if (current) {
+    if (logged && editing && editing.slot === slot.id && editing.index === i - 1) {
+      setRows.push(`<div class="setlog">
+        <div class="setno">Edit set ${i}</div>
+        ${ex.bw ? '' : `<label class="fld">Weight kg<input id="edit-kg" inputmode="decimal" value="${logged.kg != null ? esc(logged.kg) : ''}"></label>`}
+        <label class="fld">${ex.hold ? 'Seconds' : 'Reps'}<input id="edit-reps" inputmode="numeric" value="${esc(logged.r)}"></label>
+        <button type="button" class="btn big" data-act="save-edit">Save set ${i}</button>
+        <button type="button" class="linkbtn" data-act="cancel-edit">Cancel</button>
+      </div>`);
+    } else if (logged) {
+      setRows.push(`<div class="setline done">Set ${i}: ${logged.kg != null ? esc(logged.kg) + ' kg · ' : ''}${esc(logged.r)}${ex.hold ? ' sec' : ' reps'}
+        <span class="quietacts"><button type="button" class="linkbtn" data-act="edit-set" data-i="${i - 1}">Edit</button>
+        <button type="button" class="linkbtn" data-act="delete-set" data-i="${i - 1}">Delete</button></span></div>`);
+    } else if (current && !editing) {
       const kgVal = advice.kg != null ? advice.kg : '';
       setRows.push(`<div class="setlog">
         <div class="setno">Set ${i} of ${sets}</div>
+        <p class="targetline">${esc(target)}. Type the reps you did.</p>
         ${ex.bw ? '' : `<label class="fld">Weight kg<input id="kg" inputmode="decimal" value="${kgVal}"></label>`}
         <label class="fld">${ex.hold ? 'Seconds' : (ex.each ? 'Reps each side' : 'Reps')}<input id="reps" inputmode="numeric" value=""></label>
         <button type="button" class="btn big" data-act="log-set">Log set ${i}</button>
@@ -190,21 +210,28 @@ function renderWorkout() {
     }
   }
   const allDone = doneSets >= sets;
+  const anyLogged = Object.keys(active.sets || {}).some(k => (active.sets[k] || []).length);
   $('#view').innerHTML = `<a class="back" href="#/home">Today</a>
     <div class="kicker">${esc(ses.title)} · ${active.step} of ${ses.exercises.length}${block.phase === 'easy' ? ' · easier week' : ''}</div>
     <h1>${esc(name)}</h1>
     <p class="feel">Feel it in: ${esc(ex.feel)}</p>
     <div class="demo vid" id="demo">${img}<button type="button" class="play" data-act="play" data-yt="${esc(vid.id)}" aria-label="Play demo"><span class="pbtn">▶</span><span class="ptxt">Watch the demo</span></button></div>
     <p class="demo-cap"><a class="yt" href="https://www.youtube.com/watch?v=${esc(vid.id)}" target="_blank" rel="noopener">Open the demo on YouTube</a></p>
+    <p class="muted small">If the video does not play here, use Open the demo on YouTube.</p>
     ${vid.note ? `<p class="muted small">${esc(vid.note)}</p>` : ''}
     <p class="setup"><b>Setup.</b> ${esc(ex.setup)}</p>
     <ol class="steps">${ex.steps.map(s => `<li>${esc(s)}</li>`).join('')}</ol>
     <div class="card"><b>Today</b><p>${esc(advice.text)}</p>
-      <p class="small muted">${sets} set${sets === 1 ? '' : 's'} · ${ex.hold ? ex.holdMin + '–' + ex.holdMax + ' seconds' : slot.min + '–' + slot.max + ' reps'}${ex.each ? ' each side' : ''}. Stop with 1 or 2 good reps left. Form first.</p>
+      <p class="small muted">${sets} set${sets === 1 ? '' : 's'} · ${esc(target.replace('Target: ', ''))}. Stop with 1 or 2 good reps left. Form first.</p>
     </div>
     ${setRows.join('')}
     ${allDone ? `<button type="button" class="btn big" data-act="next-ex">${nextName ? 'Next: ' + esc(nextName) : 'Finish workout'}</button>` : ''}
-    <button type="button" class="linkbtn" data-act="swap">${active.swap[slot.id] ? 'Use ' + esc(slot.name) : 'Swap to ' + esc(slot.swap)}</button>
+    <div class="quiet">
+      ${active.step > 1 ? '<button type="button" class="linkbtn" data-act="prev-ex">Previous exercise</button>' : ''}
+      <button type="button" class="linkbtn" data-act="skip-ex">Skip this exercise</button>
+      ${anyLogged ? '<button type="button" class="linkbtn" data-act="end-early">End and save</button>' : ''}
+      <button type="button" class="linkbtn" data-act="swap">${active.swap[slot.id] ? 'Use ' + esc(slot.name) : 'Swap to ' + esc(slot.swap)}</button>
+    </div>
     <p class="muted small">Rest ${slot.rest} seconds after each set. You can leave and come back. Nothing is lost.</p>`;
 }
 
@@ -225,13 +252,84 @@ function logSet() {
     if (!isFinite(kg) || kg < 0) { toast('Enter the weight'); return; }
   }
   const n = ((active.sets[slot.id] || []).length) + 1;
-  active.sets[slot.id] = (active.sets[slot.id] || []).concat([{ kg, r }]);
+  const stamp = Date.now();
+  const phase = L.blockState(prog).phase;
+  active.sets[slot.id] = (active.sets[slot.id] || []).concat([{ kg, r, t: stamp }]);
   prog = L.startClock(prog, new Date().toISOString());
   prog.active = active;
-  log.push({ d: todayStr(), m: name, s: n, kg, r, day: active.key, t: Date.now() });
+  log.push({ d: todayStr(), m: name, s: n, kg, r, day: active.key, phase, t: stamp });
   saveLog();
   saveProg();
   startRest(slot.rest, name);
+  renderWorkout();
+}
+
+function currentSlot() {
+  const active = prog.active;
+  if (!active || !active.step) return null;
+  const ses = sessionOf(active.key);
+  if (!ses || active.step > ses.exercises.length) return null;
+  return ses.exercises[active.step - 1];
+}
+
+function saveEdit() {
+  const active = prog.active;
+  const slot = currentSlot();
+  if (!active || !slot || !editing) return;
+  const name = chosenName(slot, active);
+  const ex = exOf(name);
+  const repsEl = $('#edit-reps');
+  const kgEl = $('#edit-kg');
+  const r = repsEl && repsEl.value !== '' ? Number(repsEl.value) : NaN;
+  if (!isFinite(r) || r <= 0) { toast(ex.hold ? 'Enter the seconds' : 'Enter the reps'); return; }
+  let kg = null;
+  if (!ex.bw) {
+    kg = kgEl && kgEl.value !== '' ? Number(kgEl.value) : NaN;
+    if (!isFinite(kg) || kg < 0) { toast('Enter the weight'); return; }
+  }
+  const next = L.updateLoggedSet(log, active.sets, slot.id, editing.index, kg, r, name, active.key);
+  log = next.log;
+  active.sets = next.sets;
+  editing = null;
+  saveLog();
+  saveProg();
+  renderWorkout();
+}
+
+function deleteSet(index) {
+  const active = prog.active;
+  const slot = currentSlot();
+  if (!active || !slot) return;
+  const name = chosenName(slot, active);
+  const next = L.deleteLoggedSet(log, active.sets, slot.id, index, name, active.key);
+  log = next.log;
+  active.sets = next.sets;
+  editing = null;
+  saveLog();
+  saveProg();
+  renderWorkout();
+}
+
+function skipExercise() {
+  const active = prog.active;
+  const slot = currentSlot();
+  if (!active || !slot) return;
+  active.skipped = active.skipped || {};
+  active.skipped[slot.id] = true;
+  const ses = sessionOf(active.key);
+  active.step = active.step >= ses.exercises.length ? ses.exercises.length + 1 : active.step + 1;
+  editing = null;
+  saveProg();
+  renderWorkout();
+}
+
+function prevExercise() {
+  const active = prog.active;
+  if (!active || active.step <= 1) return;
+  const ses = sessionOf(active.key);
+  active.step = active.step > ses.exercises.length ? ses.exercises.length : active.step - 1;
+  editing = null;
+  saveProg();
   renderWorkout();
 }
 
@@ -287,6 +385,8 @@ function playVideo(btn) {
   if (!id) return;
   const box = btn.closest('.demo');
   box.innerHTML = `<iframe src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(id)}?autoplay=1&rel=0&playsinline=1" title="Exercise demo" referrerpolicy="strict-origin-when-cross-origin" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen loading="lazy"></iframe><button type="button" class="closevid" data-act="closevid" aria-label="Close video">×</button>`;
+  const cap = box.parentElement && box.parentElement.querySelector('.demo-cap .yt');
+  if (cap) cap.textContent = 'Video not playing? Open on YouTube';
 }
 function closeVideo() { renderWorkout(); }
 
@@ -531,9 +631,17 @@ document.addEventListener('click', e => {
   if (act === 'start') startWorkout(b.dataset.key);
   else if (act === 'warm-done') { prog.active.step = 1; prog.active.warm = true; saveProg(); renderWorkout(); }
   else if (act === 'log-set') logSet();
+  else if (act === 'edit-set') { editing = { slot: currentSlot() && currentSlot().id, index: Number(b.dataset.i) }; renderWorkout(); }
+  else if (act === 'save-edit') saveEdit();
+  else if (act === 'cancel-edit') { editing = null; renderWorkout(); }
+  else if (act === 'delete-set') deleteSet(Number(b.dataset.i));
+  else if (act === 'skip-ex') skipExercise();
+  else if (act === 'prev-ex') prevExercise();
+  else if (act === 'end-early') finishWorkout();
   else if (act === 'next-ex') {
     const ses = sessionOf(prog.active.key);
     prog.active.step = prog.active.step >= ses.exercises.length ? ses.exercises.length + 1 : prog.active.step + 1;
+    editing = null;
     saveProg();
     renderWorkout();
   }

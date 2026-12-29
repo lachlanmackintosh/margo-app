@@ -93,7 +93,7 @@
       setup: 'Set the pad and hold the handles.',
       steps: ['Push back through your heel.', 'Squeeze at the top.', 'Return slowly. Swap legs.'],
       feel: 'Glute.',
-      video: { id: 't216WJhIWfc', title: 'Short Girl Gym Hack: Glute Kickback Machine', ch: 'Funsized' }
+      video: { id: 'GyxxbsnNKLI', title: 'Standing Glute Kickback Machine', ch: 'jennyjeanfitness' }
     },
     '45 degree glute extension': {
       img: 'Hyperextensions_Back_Extensions', bw: true, lower: true, step: 0,
@@ -135,14 +135,14 @@
       setup: 'Use the assist machine or a band.',
       steps: ['Start from a hang with shoulders set.', 'Pull until your chin clears the bar.', 'Lower slowly.'],
       feel: 'Back.',
-      video: { id: 'lGCl8kVa6-c', title: 'Beginner Guide To The Assisted Pull Up Machine!', ch: 'It\'s a Great Day with Laci Renee' }
+      video: { id: 'wFj808u2HWU', title: 'How To Use The Assisted Pull Up Machine', ch: 'PureGym' }
     },
     'DB bench press': {
       img: 'Dumbbell_Bench_Press', bw: false, lower: false, step: 2,
       setup: 'Lie on a bench, dumbbells over your chest.',
       steps: ['Shoulder blades squeezed.', 'Lower to the sides of your chest.', 'Press up without bouncing.'],
       feel: 'Chest and arms.',
-      video: { id: 'U2wKgoUAEMo', title: 'Dumbbell Bench Press - Modern Woman\'s Guide to Strength Training', ch: 'Girls Gone Strong | Women\'s Health & Fitness' }
+      video: { id: 'YwrzZaNqJWU', title: 'Flat Dumbbell Chest Press', ch: 'Women\'s Strength Nation by Holly Perkins' }
     },
     'Incline push-up': {
       img: 'Incline_Push-Up', bw: true, lower: false, step: 0,
@@ -235,19 +235,19 @@
       feel: 'Side of the glute.',
       video: { id: 'K9qytmsQVu0', title: 'Hip Exercise | Improve your clamshell with Dr. Kasia', ch: 'Focus Physical Therapy' }
     },
-    'Paused hip thrust': {
-      img: 'Barbell_Hip_Thrust', bw: false, lower: true, step: 2,
-      setup: 'Shoulders on a bench, dumbbell on your hips.',
-      steps: ['Drive up through your heels.', 'Hold and squeeze for 2 seconds.', 'Lower slowly.'],
+    'Hip-thrust hold': {
+      img: 'Barbell_Hip_Thrust', bw: true, lower: true, step: 0, hold: true, holdMin: 10, holdMax: 20,
+      setup: 'Shoulders on a bench, feet flat. Add a dumbbell on your hips only if the hold feels easy.',
+      steps: ['Drive through your heels until your hips are level.', 'Hold and squeeze. Keep your ribs down.', 'Lower with control, then rest.'],
       feel: 'Glutes.',
-      video: { id: '0nEP_9nWvCY', title: 'Dumbbell hip thrust 2 second pause', ch: 'Hart Athletics' }
+      video: { id: 'I97xlJBPv3s', title: 'Hip-Thrust Hold', ch: 'Girls Gone Strong | Women\'s Health & Fitness', note: 'The demo is a bodyweight hold. A dumbbell is optional.' }
     },
     'Single-leg hip thrust': {
       img: 'Single_Leg_Glute_Bridge', bw: true, lower: true, step: 0, each: true,
       setup: 'Shoulders on a bench, one foot planted.',
       steps: ['Drive up with the planted heel.', 'Keep your hips level.', 'Squeeze, lower, then swap legs.'],
       feel: 'Glute of the working leg.',
-      video: { id: 'A3UDYfDdfxE', title: 'How to Perform: Single Leg Hip Thrusts', ch: 'GoTherex | Strong for Life' }
+      video: { id: 'rnz-HrKJNDc', title: 'Dumbbell Single-Leg Hip Thrust', ch: 'Girls Gone Strong | Women\'s Health & Fitness', note: 'The demo uses a dumbbell. Bodyweight is fine to start.' }
     },
     'DB step-up': {
       img: 'Dumbbell_Step_Ups', bw: false, lower: true, step: 2, each: true,
@@ -305,7 +305,7 @@
       exercises: [
         slot('D1', 'Banded glute bridge', 2, 12, 15, 45, 'Frog pump'),
         slot('D2', 'Banded lateral walk', 2, 10, 12, 45, 'Banded clamshell'),
-        slot('D3', 'Paused hip thrust', 2, 10, 12, 60, 'Single-leg hip thrust'),
+        slot('D3', 'Hip-thrust hold', 2, 10, 20, 60, 'Single-leg hip thrust'),
         slot('D4', 'Cable kickback', 2, 12, 15, 45, 'Glute kickback machine')
       ]
     }
